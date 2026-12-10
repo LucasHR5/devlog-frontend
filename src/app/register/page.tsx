@@ -26,7 +26,7 @@ export default function RegisterPage() {
         try {
             await register({ name, email, password });
             await login(email, password);
-            router.push("/dashbboard"); 
+            router.push("/dashboard");
         } catch (err) {
             if (err instanceof ApiError && err.status === 409) {
                 setError("Este e-mail já está em uso. Por favor, escolha outro.");
