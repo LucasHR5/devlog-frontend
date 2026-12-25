@@ -712,16 +712,7 @@ export default function DashboardPage() {
                         <p className="text-xs font-semibold text-white">
                           {session.title}
                         </p>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteSession(session.id)}
-                          className="text-[11px] text-slate-500 transition hover:text-red-400"
-                          title="Excluir sessão"
-                        >
-                          ✕
-                        </button>
-
-                        {/* editar sessões  */}
+                        {/* editar e excluir sessões */}
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
@@ -829,7 +820,7 @@ export default function DashboardPage() {
               </h2>
               <button
                 type="button"
-                onClick={() => setIsModalOpen(false)}
+                onClick={closeModal}
                 className="text-sm text-slate-400 hover:text-white"
               >
                 ✕
