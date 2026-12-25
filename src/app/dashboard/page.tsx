@@ -6,6 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import { ApiError } from "@/services/api";
 import { getDashboardStats } from "@/services/dashboard";
 import {
+  updateStudySession,
   createStudySession,
   deleteStudySession,
   listStudySessions,
@@ -187,6 +188,32 @@ export default function DashboardPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const [editingSession, setEditingSession] = useState<StudySession | null>(null);
+
+  function openCreateModal() {
+    setEditingSession(null);
+    setTitle("");
+    setTechnology("");
+    setDuration("45");
+    setDescription("");
+    setIsModalOpen(true);
+  }
+
+  function openEditModal(session: StudySession) {
+    setEditingSession(session);
+    setTitle(session.title);
+    setTechnology(session.technology);
+    setDuration(String(session.duration));
+    setDescription(session.description ?? "");
+    setFormError(null);
+    setIsModalOpen(true);
+  }
+
+  function closeModal() {
+    setIsModalOpen(false);
+    setEditingSession(null);
+  }
+
   const loadDashboard = useCallback(async (authToken: string) => {
     setIsLoadingData(true);
     try {
@@ -218,7 +245,7 @@ export default function DashboardPage() {
     }
   }, [isAuthLoading, token, loadDashboard]);
 
-  async function handleCreateSession(event: FormEvent<HTMLFormElement>) {
+  async function handleSaveSession(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const parsedDuration = Number(duration);
     if (!Number.isFinite(parsedDuration) || parsedDuration <= 0) {
@@ -231,13 +258,20 @@ export default function DashboardPage() {
 
     try {
       if (token && !isUsingMock) {
-        await createStudySession(token, {
+        const payload = {
           title: title.trim(),
           technology: technology.trim(),
           duration: Math.round(parsedDuration),
           description: description.trim() || null,
-        });
+        };
+
+        if (editingSession) {
+          await updateStudySession(token, editingSession.id, payload);
+        } else {
+          await createStudySession(token, payload);
+        }
         await loadDashboard(token);
+
       } else {
         const newSession: StudySession = {
           id: Date.now(),
@@ -260,7 +294,7 @@ export default function DashboardPage() {
       setTechnology("");
       setDuration("45");
       setDescription("");
-      setIsModalOpen(false);
+      closeModal();
     } catch (err) {
       setFormError(
         err instanceof ApiError ? err.message : "Erro ao criar sessão.",
@@ -332,11 +366,10 @@ export default function DashboardPage() {
                   key={item}
                   type="button"
                   onClick={() => setActiveNav(item)}
-                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-xs font-semibold tracking-wider transition ${
-                    active
+                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-xs font-semibold tracking-wider transition ${active
                       ? "bg-[#0e2618] text-[#22ff88] shadow-[inset_3px_0_0_#22ff88]"
                       : "text-slate-400 hover:bg-[#0a1810] hover:text-slate-200"
-                  }`}
+                    }`}
                 >
                   <span>{item}</span>
                   <span className="text-[10px] opacity-60">▾</span>
@@ -395,7 +428,7 @@ export default function DashboardPage() {
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => setIsModalOpen(true)}
+              onClick={openCreateModal}
               className="rounded-full bg-[#22ff88] px-4 py-2 text-xs font-bold text-[#041109] shadow-[0_0_16px_rgba(34,255,136,0.4)] transition hover:bg-[#4dff9e]"
             >
               + Nova Sessão
@@ -627,11 +660,10 @@ export default function DashboardPage() {
                           {Array.from({ length: blocks }).map((_, idx) => (
                             <span
                               key={idx}
-                              className={`h-5 flex-1 rounded-[2px] ${
-                                idx < activeBlocks
+                              className={`h-5 flex-1 rounded-[2px] ${idx < activeBlocks
                                   ? "bg-[#22ff88] shadow-[0_0_6px_rgba(34,255,136,0.35)]"
                                   : "bg-[#11261a]"
-                              }`}
+                                }`}
                             />
                           ))}
                         </div>
@@ -688,6 +720,27 @@ export default function DashboardPage() {
                         >
                           ✕
                         </button>
+
+                        {/* editar sessões  */}
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(session)}
+                            className="text-[11px] text-slate-400 transition hover:text-[#22ff88]"
+                            title="Editar sessão"
+                          >
+                            ✎
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSession(session.id)}
+                            className="text-[11px] text-slate-500 transition hover:text-red-400"
+                            title="Excluir sessão"
+                          >
+                            ✕
+                          </button>
+                        </div>
+
                       </div>
                       {session.description && (
                         <p className="mt-1 line-clamp-2 text-[11px] text-slate-400">
@@ -728,11 +781,10 @@ export default function DashboardPage() {
                   return (
                     <span
                       key={day}
-                      className={`mx-auto flex h-6 w-6 items-center justify-center rounded-full ${
-                        isActive
+                      className={`mx-auto flex h-6 w-6 items-center justify-center rounded-full ${isActive
                           ? "bg-[#22ff88]/20 font-bold text-[#22ff88] ring-1 ring-[#22ff88]/60"
                           : "text-slate-400"
-                      }`}
+                        }`}
                     >
                       {day}
                     </span>
@@ -773,7 +825,7 @@ export default function DashboardPage() {
           <div className="w-full max-w-md rounded-2xl border border-[#1b402b] bg-[#08120c] p-6 shadow-[0_0_40px_rgba(34,255,136,0.12)]">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-[#22ff88]">
-                Nova Sessão de Estudo
+                {editingSession ? "Editar Sessão" : "Nova Sessão"}
               </h2>
               <button
                 type="button"
@@ -784,7 +836,7 @@ export default function DashboardPage() {
               </button>
             </div>
 
-            <form onSubmit={handleCreateSession} className="mt-4 space-y-4">
+            <form onSubmit={handleSaveSession} className="mt-4 space-y-4">
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-300">
                   Título
